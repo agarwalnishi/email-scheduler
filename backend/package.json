@@ -4,8 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "tsx watch src/index.ts"
-  },
+  "dev": "tsx watch src/index.ts",
+  "worker": "tsx watch src/worker.ts",
+  "seed": "tsx src/scripts/seed-dev.ts"
+},
   "keywords": [],
   "author": "",
   "license": "ISC",
