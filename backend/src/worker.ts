@@ -1,14 +1,15 @@
 import "dotenv/config";
-import { Worker } from "bullmq";
+import { Worker, DelayedError } from "bullmq";
 import nodemailer from "nodemailer";
 import { redis } from "./lib/redis";
 import { prisma } from "./lib/prisma";
 import { createTransport } from "./lib/mailer";
+import { tryTakeSlot, nextSlotTime } from "./lib/rateLimiter";
 import { EMAIL_QUEUE, EmailJobData } from "./queue/emailQueue";
 
 const worker = new Worker<EmailJobData>(
   EMAIL_QUEUE,
-  async (job) => {
+  async (job, token) => {
     const emailId = job.data.emailId;
 
     const claimed = await prisma.email.updateMany({
@@ -26,15 +27,39 @@ const worker = new Worker<EmailJobData>(
       include: { campaign: { include: { sender: true } } },
     });
 
+    const { campaign } = email;
+    const slot = await tryTakeSlot(campaign.senderId, campaign.hourlyLimit);
+
+    if (!slot.allowed) {
+      const nextTime = await nextSlotTime(campaign.senderId, slot.window, campaign.delayMs);
+
+      await prisma.email.update({
+        where: { id: emailId },
+        data: {
+          status: "SCHEDULED",
+          scheduledAt: new Date(nextTime),
+          attempts: { decrement: 1 },
+        },
+      });
+
+      await job.moveToDelayed(nextTime, token);
+
+      console.log(
+        `Limit of ${slot.limit} reached for ${campaign.sender.email}, ` +
+          `moved ${email.recipient} to ${new Date(nextTime).toLocaleTimeString()}`,
+      );
+
+      throw new DelayedError();
+    }
+
     try {
-      const { sender } = email.campaign;
-      const transporter = createTransport(sender.email, sender.smtpPass);
+      const transporter = createTransport(campaign.sender.email, campaign.sender.smtpPass);
 
       const info = await transporter.sendMail({
-        from: sender.email,
+        from: campaign.sender.email,
         to: email.recipient,
-        subject: email.campaign.subject,
-        html: email.campaign.body,
+        subject: campaign.subject,
+        html: campaign.body,
       });
 
       await prisma.email.update({
