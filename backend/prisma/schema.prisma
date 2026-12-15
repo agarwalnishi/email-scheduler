@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  googleId  String   @unique
+  email     String   @unique
+  name      String
+  avatarUrl String?
+  createdAt DateTime @default(now())
+
+  senders   Sender[]
+  campaigns Campaign[]
+  slack     SlackIntegration?
+}
+
+model Sender {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  email     String   @unique
+  smtpPass  String
+  createdAt DateTime @default(now())
+
+  campaigns Campaign[]
+}
+
+model Campaign {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  senderId    String
+  sender      Sender   @relation(fields: [senderId], references: [id])
+  subject     String
+  body        String
+  startAt     DateTime
+  delayMs     Int
+  hourlyLimit Int
+  createdAt   DateTime @default(now())
+
+  emails      Email[]
+}
+
+enum EmailStatus {
+  SCHEDULED
+  SENDING
+  SENT
+  FAILED
+}
+
+model Email {
+  id          String      @id @default(uuid())
+  campaignId  String
+  campaign    Campaign    @relation(fields: [campaignId], references: [id])
+  recipient   String
+  scheduledAt DateTime
+  status      EmailStatus @default(SCHEDULED)
+  sentAt      DateTime?
+  messageId   String?
+  previewUrl  String?
+  error       String?
+  attempts    Int         @default(0)
+  starred     Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+
+  @@index([status, scheduledAt])
+  @@index([campaignId])
+}
+
+model SlackIntegration {
+  id         String   @id @default(uuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id])
+  webhookUrl String
+  channel    String?
+  teamName   String?
+  createdAt  DateTime @default(now())
+}
