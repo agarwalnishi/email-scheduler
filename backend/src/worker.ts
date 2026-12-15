@@ -9,37 +9,60 @@ import { EMAIL_QUEUE, EmailJobData } from "./queue/emailQueue";
 const worker = new Worker<EmailJobData>(
   EMAIL_QUEUE,
   async (job) => {
-    const email = await prisma.email.findUnique({
-      where: { id: job.data.emailId },
-      include: { campaign: { include: { sender: true } } },
+    const emailId = job.data.emailId;
+
+    const claimed = await prisma.email.updateMany({
+      where: { id: emailId, status: "SCHEDULED" },
+      data: { status: "SENDING", attempts: { increment: 1 } },
     });
 
-    if (!email) {
-      console.log(`Email ${job.data.emailId} not found, skipping`);
+    if (claimed.count === 0) {
+      console.log(`Email ${emailId} already handled, skipping`);
       return;
     }
 
-    const { sender } = email.campaign;
-    const transporter = createTransport(sender.email, sender.smtpPass);
-
-    const info = await transporter.sendMail({
-      from: sender.email,
-      to: email.recipient,
-      subject: email.campaign.subject,
-      html: email.campaign.body,
+    const email = await prisma.email.findUniqueOrThrow({
+      where: { id: emailId },
+      include: { campaign: { include: { sender: true } } },
     });
 
-    await prisma.email.update({
-      where: { id: email.id },
-      data: {
-        status: "SENT",
-        sentAt: new Date(),
-        messageId: info.messageId,
-        previewUrl: nodemailer.getTestMessageUrl(info) || null,
-      },
-    });
+    try {
+      const { sender } = email.campaign;
+      const transporter = createTransport(sender.email, sender.smtpPass);
 
-    console.log(`Sent to ${email.recipient}`);
+      const info = await transporter.sendMail({
+        from: sender.email,
+        to: email.recipient,
+        subject: email.campaign.subject,
+        html: email.campaign.body,
+      });
+
+      await prisma.email.update({
+        where: { id: emailId },
+        data: {
+          status: "SENT",
+          sentAt: new Date(),
+          messageId: info.messageId,
+          previewUrl: nodemailer.getTestMessageUrl(info) || null,
+        },
+      });
+
+      console.log(`Sent to ${email.recipient}`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const maxAttempts = job.opts.attempts ?? 1;
+      const isLastAttempt = job.attemptsMade + 1 >= maxAttempts;
+
+      await prisma.email.update({
+        where: { id: emailId },
+        data: {
+          status: isLastAttempt ? "FAILED" : "SCHEDULED",
+          error: message,
+        },
+      });
+
+      throw err;
+    }
   },
   {
     connection: redis,
