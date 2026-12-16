@@ -3,7 +3,7 @@ import { toPreview } from "../lib/preview";
 import { z } from "zod";
 import { Prisma, EmailStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma";
-import { searchEmails } from "../lib/search";
+import { searchEmails, syncEmailsToSearch } from "../lib/search";
 
 export const emailsRouter = Router();
 
@@ -185,5 +185,7 @@ emailsRouter.patch("/:id/star", async (req, res) => {
     return;
   }
 
+    await syncEmailsToSearch([req.params.id]);
+    
   res.json({ id: req.params.id, starred: parsed.data.starred });
 });

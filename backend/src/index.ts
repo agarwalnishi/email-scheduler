@@ -7,6 +7,7 @@ import { emailQueue } from "./queue/emailQueue";
 import { campaignsRouter } from "./routes/campaigns";
 import { sendersRouter } from "./routes/senders";
 import { emailsRouter } from "./routes/emails";
+import { ensureEmailIndex } from "./lib/search";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -34,4 +35,5 @@ const port = Number(process.env.PORT ?? 4000);
 app.listen(port, () => {
   console.log(`API running on http://localhost:${port}`);
   console.log(`Queue dashboard on http://localhost:${port}/admin/queues`);
+    void ensureEmailIndex();
 });

@@ -3,6 +3,7 @@ import sanitizeHtml from "sanitize-html";
 import { prisma } from "../lib/prisma";
 import { emailQueue } from "../queue/emailQueue";
 import type { CreateCampaignInput } from "../validation/campaign";
+import { syncEmailsToSearch } from "../lib/search";
 
 const CHUNK_SIZE = 500;
 
@@ -55,6 +56,8 @@ export async function scheduleCampaign(userId: string, input: CreateCampaignInpu
     );
   }
 
+    await syncEmailsToSearch(emails.map((e) => e.id));
+    
   return {
     campaignId,
     count: emails.length,

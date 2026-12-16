@@ -7,6 +7,7 @@ import { createTransport } from "./lib/mailer";
 import { tryTakeSlot, nextSlotTime } from "./lib/rateLimiter";
 import { EMAIL_QUEUE, EmailJobData } from "./queue/emailQueue";
 import { requeueMissingJobs } from "./recovery"; // NEW
+import { ensureEmailIndex, syncEmailsToSearch } from "./lib/search";
 
 const worker = new Worker<EmailJobData>(
   EMAIL_QUEUE,
@@ -49,6 +50,7 @@ const worker = new Worker<EmailJobData>(
         `Limit of ${slot.limit} reached for ${campaign.sender.email}, ` +
           `moved ${email.recipient} to ${new Date(nextTime).toLocaleTimeString()}`,
       );
+            await syncEmailsToSearch([emailId]);
 
       throw new DelayedError();
     }
@@ -104,6 +106,16 @@ const worker = new Worker<EmailJobData>(
 worker.on("failed", (job, err) => {
   console.error(`Job ${job?.id} failed:`, err.message);
 });
+
+worker.on("completed", (job) => {
+  void syncEmailsToSearch([job.data.emailId]);
+});
+
+worker.on("failed", (job) => {
+  if (job) void syncEmailsToSearch([job.data.emailId]);
+});
+
+void ensureEmailIndex();
 
 // NEW: run the recovery check once at startup
 requeueMissingJobs()
