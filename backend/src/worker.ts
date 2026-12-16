@@ -6,6 +6,7 @@ import { prisma } from "./lib/prisma";
 import { createTransport } from "./lib/mailer";
 import { tryTakeSlot, nextSlotTime } from "./lib/rateLimiter";
 import { EMAIL_QUEUE, EmailJobData } from "./queue/emailQueue";
+import { requeueMissingJobs } from "./recovery"; // NEW
 
 const worker = new Worker<EmailJobData>(
   EMAIL_QUEUE,
@@ -92,11 +93,26 @@ const worker = new Worker<EmailJobData>(
   {
     connection: redis,
     concurrency: Number(process.env.WORKER_CONCURRENCY ?? 5),
+    limiter: {
+      // NEW
+      max: 1,
+      duration: Number(process.env.MIN_SEND_GAP_MS ?? 1000),
+    },
   },
 );
 
 worker.on("failed", (job, err) => {
   console.error(`Job ${job?.id} failed:`, err.message);
 });
+
+// NEW: run the recovery check once at startup
+requeueMissingJobs()
+  .then(({ checked, requeued, stuck }) => {
+    console.log(`Recovery: checked ${checked} scheduled emails, re-queued ${requeued}`);
+    if (stuck > 0) {
+      console.warn(`Warning: ${stuck} emails stuck in SENDING, check them manually`);
+    }
+  })
+  .catch((err) => console.error("Recovery check failed:", err));
 
 console.log("Worker started, waiting for jobs...");
