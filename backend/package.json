@@ -4,15 +4,17 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-  "dev": "tsx watch src/index.ts",
-  "worker": "tsx watch src/worker.ts",
-  "seed": "tsx src/scripts/seed-dev.ts"
-},
+    "dev": "tsx watch src/index.ts",
+    "worker": "tsx watch src/worker.ts",
+    "seed": "tsx src/scripts/seed-dev.ts"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@bull-board/api": "^9.14.0",
+    "@bull-board/express": "^9.14.0",
     "@prisma/client": "^6.19.3",
     "bullmq": "^6.7.14",
     "dotenv": "^18.0.10",

@@ -1,5 +1,9 @@
 import "dotenv/config";
 import express from "express";
+import { createBullBoard } from "@bull-board/api";
+import { BullMQAdapter } from "@bull-board/api/bullMQAdapter";
+import { ExpressAdapter } from "@bull-board/express";
+import { emailQueue } from "./queue/emailQueue";
 import { campaignsRouter } from "./routes/campaigns";
 import { sendersRouter } from "./routes/senders";
 
@@ -13,8 +17,19 @@ app.get("/health", (_req, res) => {
 app.use("/api/campaigns", campaignsRouter);
 app.use("/api/senders", sendersRouter);
 
+const boardAdapter = new ExpressAdapter();
+boardAdapter.setBasePath("/admin/queues");
+
+createBullBoard({
+  queues: [new BullMQAdapter(emailQueue)],
+  serverAdapter: boardAdapter,
+});
+
+app.use("/admin/queues", boardAdapter.getRouter());
+
 const port = Number(process.env.PORT ?? 4000);
 
 app.listen(port, () => {
   console.log(`API running on http://localhost:${port}`);
+  console.log(`Queue dashboard on http://localhost:${port}/admin/queues`);
 });
