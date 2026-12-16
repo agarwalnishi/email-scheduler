@@ -3,6 +3,7 @@ import { toPreview } from "../lib/preview";
 import { z } from "zod";
 import { Prisma, EmailStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma";
+import { searchEmails } from "../lib/search";
 
 export const emailsRouter = Router();
 
@@ -76,6 +77,35 @@ emailsRouter.get("/", async (req, res) => {
     total,
   });
 });
+
+const searchQuerySchema = listQuerySchema.extend({
+  q: z.string().trim().min(1).max(200),
+});
+
+emailsRouter.get("/search", async (req, res) => {
+  const parsed = searchQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid query", details: parsed.error.issues });
+    return;
+  }
+
+  const userId = await getDevUserId();
+  if (!userId) {
+    res.status(500).json({ error: "Run npm run seed first" });
+    return;
+  }
+
+  const { q, tab, page, pageSize } = parsed.data;
+
+  try {
+    const result = await searchEmails(userId, q, TAB_STATUSES[tab], page, pageSize);
+    res.json({ ...result, page, pageSize });
+  } catch (err) {
+    console.error("Search failed:", err);
+    res.status(503).json({ error: "Search is temporarily unavailable" });
+  }
+});
+
 
 emailsRouter.get("/counts", async (_req, res) => {
   const userId = await getDevUserId();
