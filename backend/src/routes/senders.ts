@@ -3,16 +3,11 @@ import { prisma } from "../lib/prisma";
 
 export const sendersRouter = Router();
 
-sendersRouter.get("/", async (_req, res) => {
-  const user = await prisma.user.findUnique({ where: { googleId: "dev-user" } });
-  if (!user) {
-    res.status(500).json({ error: "Run npm run seed first" });
-    return;
-  }
-
+sendersRouter.get("/", async (req, res) => {
   const senders = await prisma.sender.findMany({
-    where: { userId: user.id },
+    where: { userId: req.userId! },
     select: { id: true, email: true },
+    orderBy: { createdAt: "asc" },
   });
   res.json(senders);
 });

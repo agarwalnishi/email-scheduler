@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { toPreview } from "../lib/preview";
 import { z } from "zod";
 import { Prisma, EmailStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma";
+import { toPreview } from "../lib/preview";
 import { searchEmails, syncEmailsToSearch } from "../lib/search";
 
 export const emailsRouter = Router();
@@ -18,12 +18,11 @@ const listQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });
 
-const starSchema = z.object({ starred: z.boolean() });
+const searchQuerySchema = listQuerySchema.extend({
+  q: z.string().trim().min(1).max(200),
+});
 
-async function getDevUserId() {
-  const user = await prisma.user.findUnique({ where: { googleId: "dev-user" } });
-  return user?.id ?? null;
-}
+const starSchema = z.object({ starred: z.boolean() });
 
 emailsRouter.get("/", async (req, res) => {
   const parsed = listQuerySchema.safeParse(req.query);
@@ -32,12 +31,7 @@ emailsRouter.get("/", async (req, res) => {
     return;
   }
 
-  const userId = await getDevUserId();
-  if (!userId) {
-    res.status(500).json({ error: "Run npm run seed first" });
-    return;
-  }
-
+  const userId = req.userId!;
   const { tab, page, pageSize } = parsed.data;
 
   const where: Prisma.EmailWhereInput = {
@@ -78,10 +72,6 @@ emailsRouter.get("/", async (req, res) => {
   });
 });
 
-const searchQuerySchema = listQuerySchema.extend({
-  q: z.string().trim().min(1).max(200),
-});
-
 emailsRouter.get("/search", async (req, res) => {
   const parsed = searchQuerySchema.safeParse(req.query);
   if (!parsed.success) {
@@ -89,16 +79,10 @@ emailsRouter.get("/search", async (req, res) => {
     return;
   }
 
-  const userId = await getDevUserId();
-  if (!userId) {
-    res.status(500).json({ error: "Run npm run seed first" });
-    return;
-  }
-
   const { q, tab, page, pageSize } = parsed.data;
 
   try {
-    const result = await searchEmails(userId, q, TAB_STATUSES[tab], page, pageSize);
+    const result = await searchEmails(req.userId!, q, TAB_STATUSES[tab], page, pageSize);
     res.json({ ...result, page, pageSize });
   } catch (err) {
     console.error("Search failed:", err);
@@ -106,13 +90,8 @@ emailsRouter.get("/search", async (req, res) => {
   }
 });
 
-
-emailsRouter.get("/counts", async (_req, res) => {
-  const userId = await getDevUserId();
-  if (!userId) {
-    res.status(500).json({ error: "Run npm run seed first" });
-    return;
-  }
+emailsRouter.get("/counts", async (req, res) => {
+  const userId = req.userId!;
 
   const [scheduled, sent] = await Promise.all([
     prisma.email.count({
@@ -127,14 +106,8 @@ emailsRouter.get("/counts", async (_req, res) => {
 });
 
 emailsRouter.get("/:id", async (req, res) => {
-  const userId = await getDevUserId();
-  if (!userId) {
-    res.status(500).json({ error: "Run npm run seed first" });
-    return;
-  }
-
   const email = await prisma.email.findFirst({
-    where: { id: req.params.id, campaign: { userId } },
+    where: { id: req.params.id, campaign: { userId: req.userId! } },
     include: {
       campaign: {
         select: { subject: true, body: true, sender: { select: { email: true } } },
@@ -169,14 +142,8 @@ emailsRouter.patch("/:id/star", async (req, res) => {
     return;
   }
 
-  const userId = await getDevUserId();
-  if (!userId) {
-    res.status(500).json({ error: "Run npm run seed first" });
-    return;
-  }
-
   const result = await prisma.email.updateMany({
-    where: { id: req.params.id, campaign: { userId } },
+    where: { id: req.params.id, campaign: { userId: req.userId! } },
     data: { starred: parsed.data.starred },
   });
 
@@ -185,7 +152,6 @@ emailsRouter.patch("/:id/star", async (req, res) => {
     return;
   }
 
-    await syncEmailsToSearch([req.params.id]);
-    
+  await syncEmailsToSearch([req.params.id]);
   res.json({ id: req.params.id, starred: parsed.data.starred });
 });

@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { prisma } from "../lib/prisma";
 import { createCampaignSchema } from "../validation/campaign";
 import { scheduleCampaign } from "../services/campaignService";
 
@@ -12,14 +11,8 @@ campaignsRouter.post("/", async (req, res) => {
     return;
   }
 
-  const user = await prisma.user.findUnique({ where: { googleId: "dev-user" } });
-  if (!user) {
-    res.status(500).json({ error: "Run npm run seed first" });
-    return;
-  }
-
   try {
-    const result = await scheduleCampaign(user.id, parsed.data);
+    const result = await scheduleCampaign(req.userId!, parsed.data);
     res.status(201).json(result);
   } catch (err) {
     if (err instanceof Error && err.message === "SENDER_NOT_FOUND") {
