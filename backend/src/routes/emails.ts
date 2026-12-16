@@ -1,5 +1,5 @@
 import { Router } from "express";
-import sanitizeHtml from "sanitize-html";
+import { toPreview } from "../lib/preview";
 import { z } from "zod";
 import { Prisma, EmailStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma";
@@ -22,11 +22,6 @@ const starSchema = z.object({ starred: z.boolean() });
 async function getDevUserId() {
   const user = await prisma.user.findUnique({ where: { googleId: "dev-user" } });
   return user?.id ?? null;
-}
-
-function toPreview(html: string) {
-  const text = sanitizeHtml(html, { allowedTags: [], allowedAttributes: {} });
-  return text.length > 120 ? `${text.slice(0, 120)}...` : text;
 }
 
 emailsRouter.get("/", async (req, res) => {
