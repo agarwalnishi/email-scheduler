@@ -6,6 +6,7 @@ import { ExpressAdapter } from "@bull-board/express";
 import { emailQueue } from "./queue/emailQueue";
 import { campaignsRouter } from "./routes/campaigns";
 import { sendersRouter } from "./routes/senders";
+import { emailsRouter } from "./routes/emails";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -16,6 +17,7 @@ app.get("/health", (_req, res) => {
 
 app.use("/api/campaigns", campaignsRouter);
 app.use("/api/senders", sendersRouter);
+app.use("/api/emails", emailsRouter);
 
 const boardAdapter = new ExpressAdapter();
 boardAdapter.setBasePath("/admin/queues");
