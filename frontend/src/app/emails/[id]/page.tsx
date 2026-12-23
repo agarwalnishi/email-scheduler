@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, ExternalLink, Star } from "lucide-react";
@@ -11,7 +11,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { formatFullDateTime } from "@/lib/format";
 import type { EmailDetail } from "@/types/api";
 
-export default function EmailPage() {
+function EmailView() {
   const { id } = useParams<{ id: string }>();
   const { user, error: userError } = useCurrentUser();
   const [email, setEmail] = useState<EmailDetail | null>(null);
@@ -118,5 +118,13 @@ export default function EmailPage() {
         </article>
       )}
     </div>
+  );
+}
+
+export default function EmailPage() {
+  return (
+    <Suspense fallback={<Spinner />}>
+      <EmailView />
+    </Suspense>
   );
 }
