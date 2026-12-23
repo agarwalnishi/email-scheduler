@@ -146,13 +146,22 @@ export default function ComposePage() {
         </Field>
 
         <Field label="To">
-          <RecipientInput value={recipients} onChange={setRecipients} />
+                    <RecipientInput
+            value={recipients}
+            onChange={(list) => {
+              setRecipients(list);
+              setError(null);
+            }}
+          />
         </Field>
 
         <Field label="Subject">
           <input
             value={subject}
-            onChange={(e) => setSubject(e.target.value)}
+            onChange={(e) => {
+              setSubject(e.target.value);
+              setError(null);
+            }}
             placeholder="Subject"
             className="w-full border-b border-gray-200 py-2 text-sm outline-none placeholder:text-gray-400"
           />
