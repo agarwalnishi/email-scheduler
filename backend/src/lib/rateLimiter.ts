@@ -40,3 +40,14 @@ export async function nextSlotTime(senderId: string, window: number, delayMs: nu
 
   return nextWindowStart + (position - 1) * delayMs;
 }
+
+export async function claimLimitAlert(senderId: string, window: number) {
+  const result = await redis.set(
+    `limit-alert:${senderId}:${window}`,
+    "1",
+    "PX",
+    WINDOW_MS * 2,
+    "NX",
+  );
+  return result === "OK";
+}

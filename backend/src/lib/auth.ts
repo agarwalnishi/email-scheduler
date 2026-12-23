@@ -47,3 +47,17 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
     res.status(401).json({ error: "Session expired, please log in again" });
   }
 }
+
+export function createStateToken(userId: string, purpose: string) {
+  return jwt.sign({ sub: userId, purpose }, getSecret(), { expiresIn: "10m" });
+}
+
+export function verifyStateToken(token: string, purpose: string) {
+  try {
+    const payload = jwt.verify(token, getSecret()) as jwt.JwtPayload;
+    if (payload.purpose !== purpose || !payload.sub) return null;
+    return payload.sub;
+  } catch {
+    return null;
+  }
+}

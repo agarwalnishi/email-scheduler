@@ -12,6 +12,7 @@ import { authRouter } from "./routes/auth";
 import { campaignsRouter } from "./routes/campaigns";
 import { sendersRouter } from "./routes/senders";
 import { emailsRouter } from "./routes/emails";
+import { slackRouter } from "./routes/slack";
 
 const app = express();
 
@@ -29,6 +30,7 @@ app.get("/health", (_req, res) => {
 });
 
 app.use("/api/auth", authRouter);
+app.use("/api/slack", slackRouter);
 app.use("/api/campaigns", requireAuth, campaignsRouter);
 app.use("/api/senders", requireAuth, sendersRouter);
 app.use("/api/emails", requireAuth, emailsRouter);

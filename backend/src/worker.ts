@@ -4,10 +4,11 @@ import nodemailer from "nodemailer";
 import { redis } from "./lib/redis";
 import { prisma } from "./lib/prisma";
 import { createTransport } from "./lib/mailer";
-import { tryTakeSlot, nextSlotTime } from "./lib/rateLimiter";
+import { tryTakeSlot, nextSlotTime, claimLimitAlert } from "./lib/rateLimiter";
 import { EMAIL_QUEUE, EmailJobData } from "./queue/emailQueue";
 import { requeueMissingJobs } from "./recovery"; // NEW
 import { ensureEmailIndex, syncEmailsToSearch } from "./lib/search";
+import { notifyRateLimitHit } from "./lib/slack";
 
 const worker = new Worker<EmailJobData>(
   EMAIL_QUEUE,
@@ -50,6 +51,15 @@ const worker = new Worker<EmailJobData>(
         `Limit of ${slot.limit} reached for ${campaign.sender.email}, ` +
           `moved ${email.recipient} to ${new Date(nextTime).toLocaleTimeString()}`,
       );
+            if (await claimLimitAlert(campaign.senderId, slot.window)) {
+        void notifyRateLimitHit({
+          userId: campaign.userId,
+          senderEmail: campaign.sender.email,
+          limit: slot.limit,
+          resumesAt: new Date(nextTime),
+        });
+      }
+      
             await syncEmailsToSearch([emailId]);
 
       throw new DelayedError();
